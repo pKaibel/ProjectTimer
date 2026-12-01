@@ -293,7 +293,7 @@ public sealed class TimeTrackingService
             }
 
             var entry = CreateTrackedEntryIfLongEnough(active, stoppedAtUtc ?? DateTime.UtcNow);
-            await _database.CompleteTimerAsync(active, entry);
+            await _database.CompleteTimerAsync(active, entry, stoppedAtUtc);
             await NotifyStatusChangedAsync();
             return true;
         }

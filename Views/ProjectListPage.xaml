@@ -45,6 +45,7 @@
                                 </BindableLayout.ItemTemplate>
                             </VerticalStackLayout>
                             <Button Text="Übersicht anzeigen" Command="{Binding OpenOverviewCommand}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                            <Button Text="Pomodoro-Übersicht" Command="{Binding OpenPomodoroOverviewCommand}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
                         </VerticalStackLayout>
                     </Border>
                     <VerticalStackLayout Spacing="10" IsVisible="{Binding HasQuickAccessProjects}">

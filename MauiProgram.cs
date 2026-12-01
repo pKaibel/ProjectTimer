@@ -85,6 +85,7 @@ public static class MauiProgram
         builder.Services.AddTransient<InfoViewModel>();
         builder.Services.AddTransient<ProjectSwitchViewModel>();
         builder.Services.AddTransient<TimeOverviewViewModel>();
+        builder.Services.AddTransient<PomodoroOverviewViewModel>();
         builder.Services.AddTransient<OnboardingViewModel>();
 
         builder.Services.AddTransient<ProjectListPage>();
@@ -96,6 +97,7 @@ public static class MauiProgram
         builder.Services.AddTransient<InfoPage>();
         builder.Services.AddTransient<ProjectSwitchPage>();
         builder.Services.AddTransient<TimeOverviewPage>();
+        builder.Services.AddTransient<PomodoroOverviewPage>();
         builder.Services.AddTransient<OnboardingPage>();
 
         builder.Services.AddSingleton<AppShell>();

@@ -27,6 +27,7 @@ public sealed class ProjectListViewModel : BaseViewModel
         OpenSettingsCommand = new AsyncCommand(OpenSettingsAsync);
         OpenInfoCommand = new AsyncCommand(OpenInfoAsync);
         OpenOverviewCommand = new AsyncCommand(OpenOverviewAsync);
+        OpenPomodoroOverviewCommand = new AsyncCommand(() => _navigation.GoToAsync(Routes.PomodoroOverview));
         OpenProjectCommand = new AsyncCommand<ProjectListItemViewModel>(OpenProjectAsync);
         RefreshCommand = new AsyncCommand(LoadAsync);
     }
@@ -79,6 +80,7 @@ public sealed class ProjectListViewModel : BaseViewModel
     public AsyncCommand OpenSettingsCommand { get; }
     public AsyncCommand OpenInfoCommand { get; }
     public AsyncCommand OpenOverviewCommand { get; }
+    public AsyncCommand OpenPomodoroOverviewCommand { get; }
     public AsyncCommand<ProjectListItemViewModel> OpenProjectCommand { get; }
     public AsyncCommand RefreshCommand { get; }
 

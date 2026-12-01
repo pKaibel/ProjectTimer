@@ -20,6 +20,8 @@ public sealed class ProjectDetailViewModel : BaseViewModel
     private string? _description;
     private string _totalDurationText = "0 min";
     private string _elapsedText = "00:00:00";
+    private string _pomodoroRemainingText = string.Empty;
+    private double _pomodoroProgress;
     private string _startedAtText = string.Empty;
     private string _otherTimerText = string.Empty;
     private string? _startNote;
@@ -178,16 +180,16 @@ public sealed class ProjectDetailViewModel : BaseViewModel
     public string PomodoroPhaseText => _activeTimer?.PomodoroPhase == 2 ? "Pomodoro-Pause" : "Pomodoro-Fokuszeit";
     public string PomodoroRemainingText
     {
-        get
-        {
-            if (!IsPomodoro || _activeTimer is null)
-            {
-                return string.Empty;
-            }
-            var remaining = new DateTime(_activeTimer.PomodoroDeadlineUtcTicks, DateTimeKind.Utc) - DateTime.UtcNow;
-            return remaining <= TimeSpan.Zero ? "Zeit abgelaufen – bitte nächste Phase starten" : $"Verbleibend: {DurationFormatter.FormatTimer(remaining)}";
-        }
+        get => _pomodoroRemainingText;
+        private set => SetProperty(ref _pomodoroRemainingText, value);
     }
+
+    public double PomodoroProgress
+    {
+        get => _pomodoroProgress;
+        private set => SetProperty(ref _pomodoroProgress, value);
+    }
+
     public bool IsArchived
     {
         get => _isArchived;
@@ -264,7 +266,7 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         OnPropertyChanged(nameof(IsRegularPaused));
         OnPropertyChanged(nameof(PomodoroButtonText));
         OnPropertyChanged(nameof(PomodoroPhaseText));
-        OnPropertyChanged(nameof(PomodoroRemainingText));
+        UpdatePomodoroDisplay(DateTime.UtcNow);
         AdvancePomodoroCommand.RaiseCanExecuteChanged();
 
         if (IsTrackingHere && _activeTimer is not null)
@@ -524,7 +526,7 @@ public sealed class ProjectDetailViewModel : BaseViewModel
             {
                 if (IsPomodoro)
                 {
-                    OnPropertyChanged(nameof(PomodoroRemainingText));
+                    UpdatePomodoroDisplay(DateTime.UtcNow);
                 }
                 if (IsTrackingHere && !IsPaused)
                 {
@@ -538,6 +540,23 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         {
             // The page stopped displaying the timer.
         }
+    }
+
+    private void UpdatePomodoroDisplay(DateTime nowUtc)
+    {
+        if (_activeTimer is not { PomodoroPhase: 1 or 2 } timer)
+        {
+            PomodoroProgress = 0;
+            PomodoroRemainingText = string.Empty;
+            return;
+        }
+
+        var minutes = timer.PomodoroPhase == 1 ? timer.PomodoroFocusMinutes : timer.PomodoroBreakMinutes;
+        var remaining = TimeSpan.FromTicks(timer.PomodoroDeadlineUtcTicks - nowUtc.Ticks);
+        PomodoroProgress = minutes > 0 ? Math.Clamp(1 - remaining.TotalMinutes / minutes, 0, 1) : 0;
+        PomodoroRemainingText = remaining <= TimeSpan.Zero
+            ? "Zeit abgelaufen – bitte nächste Phase starten"
+            : $"Verbleibend: {DurationFormatter.FormatTimer(remaining)}";
     }
 
     private void UpdateElapsed()

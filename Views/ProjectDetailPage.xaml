@@ -3,6 +3,7 @@
     x:Class="ProjectTimer.Views.ProjectDetailPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:ProjectTimer.Views"
     xmlns:vm="clr-namespace:ProjectTimer.ViewModels"
     x:DataType="vm:ProjectDetailViewModel"
     Title="{Binding ProjectName}">
@@ -32,6 +33,9 @@
                     <Label Text="{Binding StartedAtText}" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
                     <VerticalStackLayout IsVisible="{Binding IsPomodoro}" Spacing="5">
                         <Label Text="{Binding PomodoroPhaseText}" FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                        <views:PomodoroTreeView HeightRequest="150" Progress="{Binding PomodoroProgress}"
+                                                InputTransparent="True" BackgroundColor="Transparent"
+                                                SemanticProperties.Description="{Binding PomodoroProgress, StringFormat='Baumwachstum: {0:P0}'}" />
                         <Label Text="{Binding PomodoroRemainingText}" HorizontalTextAlignment="Center" />
                         <Button Text="{Binding PomodoroButtonText}" Command="{Binding AdvancePomodoroCommand}" />
                     </VerticalStackLayout>

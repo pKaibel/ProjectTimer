@@ -17,6 +17,7 @@ public sealed class CsvBackupService
     public async Task ExportAsync()
     {
         var projects = await _database.GetProjectsAsync();
+        var sessions = await _database.GetPomodoroSessionsAsync();
         var csv = new StringBuilder();
         csv.AppendLine(Header);
 
@@ -26,6 +27,11 @@ public sealed class CsvBackupService
             foreach (var entry in await _database.GetTimeEntriesAsync(project.Id))
             {
                 AppendRow(csv, "entry", project.Name, project.Description, entry.StartAtUtc, entry.EndAtUtc, entry.Note);
+            }
+            foreach (var session in sessions.Where(session => session.ProjectId == project.Id))
+            {
+                AppendRow(csv, "pomodoro", project.Name, project.Description, null,
+                    new DateTime(session.CompletedAtUtcTicks, DateTimeKind.Utc), null);
             }
         }
 
@@ -85,6 +91,11 @@ public sealed class CsvBackupService
                 result.ProjectsCreated++;
             }
 
+            if (string.Equals(row[0], "pomodoro", StringComparison.OrdinalIgnoreCase))
+            {
+                await _database.ImportPomodoroSessionAsync(project.Id, ParseUtc(row[4]));
+                continue;
+            }
             if (!string.Equals(row[0], "entry", StringComparison.OrdinalIgnoreCase))
             {
                 continue;

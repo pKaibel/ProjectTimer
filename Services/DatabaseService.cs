@@ -37,6 +37,8 @@ public sealed class DatabaseService
             await _database.CreateTableAsync<Project>();
             await _database.CreateTableAsync<TimeEntry>();
             await _database.CreateTableAsync<ActiveTimerState>();
+            await _database.CreateTableAsync<PomodoroSession>();
+            await _database.ExecuteAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_PomodoroSessions_ProjectDeadline ON PomodoroSessions (ProjectId, CompletedAtUtcTicks)");
             await MigrateProjectColumnsAsync();
             await MigrateActiveTimerStateAsync();
             await MigrateActiveTimerColumnsAsync();
@@ -266,6 +268,7 @@ public sealed class DatabaseService
             }
 
             connection.Execute("DELETE FROM TimeEntries WHERE ProjectId = ?", project.Id);
+            connection.Execute("DELETE FROM PomodoroSessions WHERE ProjectId = ?", project.Id);
             deleted = connection.Delete<Project>(project.Id);
         });
         return deleted;
@@ -278,6 +281,7 @@ public sealed class DatabaseService
         {
             connection.Execute("DELETE FROM ActiveTimeEntry");
             connection.Execute("DELETE FROM TimeEntries");
+            connection.Execute("DELETE FROM PomodoroSessions");
             connection.Execute("DELETE FROM Projects");
         });
     }
@@ -302,6 +306,38 @@ public sealed class DatabaseService
     {
         await InitializeAsync();
         return await _database.Table<TimeEntry>().ToListAsync();
+    }
+
+    public async Task<List<PomodoroSession>> GetPomodoroSessionsAsync()
+    {
+        await InitializeAsync();
+        await _database.RunInTransactionAsync(connection =>
+        {
+            foreach (var timer in connection.Table<ActiveTimerState>().Where(timer => timer.PomodoroPhase == 1 && !timer.IsPaused))
+            {
+                RecordCompletedPomodoro(connection, timer, DateTime.UtcNow);
+            }
+        });
+        return await _database.Table<PomodoroSession>().ToListAsync();
+    }
+
+    public async Task ImportPomodoroSessionAsync(int projectId, DateTime completedAtUtc)
+    {
+        await InitializeAsync();
+        await _database.ExecuteAsync(
+            "INSERT OR IGNORE INTO PomodoroSessions (ProjectId, TimerId, CompletedAtUtcTicks) VALUES (?, 0, ?)",
+            projectId, completedAtUtc.ToUniversalTime().Ticks);
+    }
+
+    private static void RecordCompletedPomodoro(SQLiteConnection connection, ActiveTimerState timer, DateTime atUtc)
+    {
+        if (timer.PomodoroPhase == 1 && !timer.IsPaused && timer.PomodoroDeadlineUtcTicks > 0
+            && timer.PomodoroDeadlineUtcTicks <= atUtc.Ticks)
+        {
+            connection.Execute(
+                "INSERT OR IGNORE INTO PomodoroSessions (ProjectId, TimerId, CompletedAtUtcTicks) VALUES (?, ?, ?)",
+                timer.ProjectId, timer.Id, timer.PomodoroDeadlineUtcTicks);
+        }
     }
 
     public async Task<TimeEntry?> GetTimeEntryAsync(int id)
@@ -414,6 +450,8 @@ public sealed class DatabaseService
                 throw new InvalidOperationException("Die Zeiterfassung ist bereits pausiert.");
             }
 
+            RecordCompletedPomodoro(connection, current, current.StartedAtUtc.Add(elapsed));
+
             if (pausedEntry is not null)
             {
                 connection.Insert(pausedEntry);
@@ -482,6 +520,7 @@ public sealed class DatabaseService
                 {
                     throw new InvalidOperationException("Die Zeiterfassung ist pausiert.");
                 }
+                RecordCompletedPomodoro(connection, current, nowUtc);
                 if (!current.PomodoroCountBreaks)
                 {
                     if (completedEntry is not null)
@@ -530,7 +569,7 @@ public sealed class DatabaseService
         return updatedTimer ?? throw new InvalidOperationException("Der Kommentar konnte nicht gespeichert werden.");
     }
 
-    public async Task CompleteTimerAsync(ActiveTimerState expectedState, TimeEntry? completedEntry)
+    public async Task CompleteTimerAsync(ActiveTimerState expectedState, TimeEntry? completedEntry, DateTime? completedAtUtc = null)
     {
         await InitializeAsync();
         if (completedEntry is not null)
@@ -541,6 +580,7 @@ public sealed class DatabaseService
         await _database.RunInTransactionAsync(connection =>
         {
             var current = FindExpectedActiveTimer(connection, expectedState);
+            RecordCompletedPomodoro(connection, current, completedAtUtc ?? DateTime.UtcNow);
             if (current.IsPaused && completedEntry is not null)
             {
                 throw new InvalidOperationException("Eine pausierte Zeiterfassung kann nicht weiterlaufen.");

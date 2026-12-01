@@ -23,5 +23,6 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(Routes.Info, typeof(InfoPage));
         Routing.RegisterRoute(Routes.ProjectSwitch, typeof(ProjectSwitchPage));
         Routing.RegisterRoute(Routes.TimeOverview, typeof(TimeOverviewPage));
+        Routing.RegisterRoute(Routes.PomodoroOverview, typeof(PomodoroOverviewPage));
     }
 }

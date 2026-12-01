@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage
+    x:Class="ProjectTimer.Views.PomodoroOverviewPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ProjectTimer.ViewModels"
+    x:DataType="vm:PomodoroOverviewViewModel"
+    Title="Pomodoro-Übersicht">
+    <ScrollView>
+        <VerticalStackLayout Padding="{OnIdiom Phone='20,20', Tablet='36,28', Desktop='48,32'}" Spacing="18" MaximumWidthRequest="800" HorizontalOptions="Fill">
+            <Label Text="Pomodoro-Übersicht" Style="{StaticResource PageTitle}" />
+            <Label Text="Abgeschlossene Fokuszeiten" Style="{StaticResource MutedLabel}" />
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                <Button Text="Tag" Command="{Binding ShowDayCommand}" Style="{StaticResource SecondaryButton}" />
+                <Button Grid.Column="1" Text="Woche" Command="{Binding ShowWeekCommand}" Style="{StaticResource SecondaryButton}" />
+                <Button Grid.Row="1" Text="Monat" Command="{Binding ShowMonthCommand}" Style="{StaticResource SecondaryButton}" />
+                <Button Grid.Row="1" Grid.Column="1" Text="Jahr" Command="{Binding ShowYearCommand}" Style="{StaticResource SecondaryButton}" />
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Button Text="‹" Command="{Binding PreviousCommand}" Style="{StaticResource SecondaryButton}" SemanticProperties.Description="Vorheriger Zeitraum" />
+                <Label Grid.Column="1" Text="{Binding PeriodText}" FontAttributes="Bold" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                <Button Grid.Column="2" Text="›" Command="{Binding NextCommand}" Style="{StaticResource SecondaryButton}" SemanticProperties.Description="Nächster Zeitraum" />
+            </Grid>
+            <Border Padding="22" BackgroundColor="{DynamicResource PrimaryContainer}" StrokeThickness="0">
+                <Border.StrokeShape><RoundRectangle CornerRadius="24" /></Border.StrokeShape>
+                <Label Text="{Binding TotalText}" FontSize="24" FontAttributes="Bold" TextColor="{DynamicResource OnPrimaryContainer}" />
+            </Border>
+            <VerticalStackLayout Spacing="4" BindableLayout.ItemsSource="{Binding Counts}">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PomodoroCount">
+                        <Grid ColumnDefinitions="*,Auto" Padding="4,8">
+                            <Label Text="{Binding Label}" />
+                            <Label Grid.Column="1" Text="{Binding Count}" FontAttributes="Bold" />
+                        </Grid>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Label Text="{Binding ErrorMessage}" Style="{StaticResource ErrorLabel}" IsVisible="{Binding HasError}" />
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="{DynamicResource Primary}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

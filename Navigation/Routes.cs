@@ -11,4 +11,5 @@ public static class Routes
     public const string Info = nameof(Info);
     public const string ProjectSwitch = nameof(ProjectSwitch);
     public const string TimeOverview = nameof(TimeOverview);
+    public const string PomodoroOverview = nameof(PomodoroOverview);
 }
