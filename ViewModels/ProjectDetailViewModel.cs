@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using ProjectTimer.Formatting;
 using ProjectTimer.Models;
 using ProjectTimer.Navigation;
@@ -22,6 +23,11 @@ public sealed class ProjectDetailViewModel : BaseViewModel
     private string _elapsedText = "00:00:00";
     private string _pomodoroRemainingText = string.Empty;
     private double _pomodoroProgress;
+    private readonly SemaphoreSlim _forestRefreshLock = new(1, 1);
+    private PomodoroForestTree? _growingTree;
+    private DateTime _forestDate;
+    private long _recordedForestDeadline;
+    private string _forestSummary = "Heute abgeschlossen: 0";
     private string _startedAtText = string.Empty;
     private string _otherTimerText = string.Empty;
     private string? _startNote;
@@ -190,6 +196,13 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         private set => SetProperty(ref _pomodoroProgress, value);
     }
 
+    public ObservableCollection<PomodoroForestTree> ForestTrees { get; } = [];
+    public string ForestSummary
+    {
+        get => _forestSummary;
+        private set => SetProperty(ref _forestSummary, value);
+    }
+
     public bool IsArchived
     {
         get => _isArchived;
@@ -297,6 +310,7 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         {
             OtherTimerText = string.Empty;
         }
+        await RefreshForestAsync();
     }
 
     private async Task StartTimerAsync()
@@ -528,6 +542,21 @@ public sealed class ProjectDetailViewModel : BaseViewModel
                 {
                     UpdatePomodoroDisplay(DateTime.UtcNow);
                 }
+                if (_forestDate != DateTime.Today ||
+                    (_activeTimer is { PomodoroPhase: 1, IsPaused: false } timer &&
+                     timer.PomodoroDeadlineUtcTicks > 0 &&
+                     timer.PomodoroDeadlineUtcTicks <= DateTime.UtcNow.Ticks &&
+                     timer.PomodoroDeadlineUtcTicks != _recordedForestDeadline))
+                {
+                    try
+                    {
+                        await RefreshForestAsync();
+                    }
+                    catch (Exception exception)
+                    {
+                        ErrorMessage = exception.Message;
+                    }
+                }
                 if (IsTrackingHere && !IsPaused)
                 {
                     UpdateElapsed();
@@ -554,9 +583,48 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         var minutes = timer.PomodoroPhase == 1 ? timer.PomodoroFocusMinutes : timer.PomodoroBreakMinutes;
         var remaining = TimeSpan.FromTicks(timer.PomodoroDeadlineUtcTicks - nowUtc.Ticks);
         PomodoroProgress = minutes > 0 ? Math.Clamp(1 - remaining.TotalMinutes / minutes, 0, 1) : 0;
+        if (_growingTree is not null)
+        {
+            _growingTree.Progress = PomodoroProgress;
+        }
         PomodoroRemainingText = remaining <= TimeSpan.Zero
             ? "Zeit abgelaufen – bitte nächste Phase starten"
             : $"Verbleibend: {DurationFormatter.FormatTimer(remaining)}";
+    }
+
+    private async Task RefreshForestAsync()
+    {
+        await _forestRefreshLock.WaitAsync();
+        try
+        {
+            var today = DateTime.Today;
+            var checkedAtUtc = DateTime.UtcNow;
+            var sessions = await _database.GetPomodoroSessionsAsync();
+            var completed = sessions.Count(session =>
+                new DateTime(session.CompletedAtUtcTicks, DateTimeKind.Utc).ToLocalTime().Date == today);
+            ForestTrees.Clear();
+            for (var index = 0; index < completed; index++)
+            {
+                ForestTrees.Add(new PomodoroForestTree(1));
+            }
+
+            _growingTree = null;
+            if (_activeTimer is { PomodoroPhase: 1, IsPaused: false } timer &&
+                timer.PomodoroDeadlineUtcTicks > DateTime.UtcNow.Ticks)
+            {
+                _growingTree = new PomodoroForestTree(PomodoroProgress);
+                ForestTrees.Add(_growingTree);
+            }
+            ForestSummary = $"Heute abgeschlossen: {completed}";
+            _forestDate = today;
+            _recordedForestDeadline = _activeTimer is { PomodoroPhase: 1 } current &&
+                current.PomodoroDeadlineUtcTicks <= checkedAtUtc.Ticks
+                ? current.PomodoroDeadlineUtcTicks : 0;
+        }
+        finally
+        {
+            _forestRefreshLock.Release();
+        }
     }
 
     private void UpdateElapsed()
@@ -565,5 +633,18 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         {
             ElapsedText = DurationFormatter.FormatTimer(TimeTrackingService.GetElapsed(_activeTimer));
         }
+    }
+}
+
+public sealed class PomodoroForestTree : BaseViewModel
+{
+    private double _progress;
+
+    public PomodoroForestTree(double progress) => _progress = progress;
+
+    public double Progress
+    {
+        get => _progress;
+        set => SetProperty(ref _progress, value);
     }
 }

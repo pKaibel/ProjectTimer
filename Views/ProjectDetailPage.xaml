@@ -25,6 +25,23 @@
                 </VerticalStackLayout>
             </Border>
 
+            <Border Padding="20" Stroke="{DynamicResource OutlineVariant}" BackgroundColor="{DynamicResource SurfaceContainer}">
+                <Border.StrokeShape><RoundRectangle CornerRadius="24" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Dein Wald heute" FontSize="19" FontAttributes="Bold" />
+                    <Label Text="{Binding ForestSummary}" Style="{StaticResource MutedLabel}" />
+                    <FlexLayout Direction="Row" Wrap="Wrap" BindableLayout.ItemsSource="{Binding ForestTrees}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PomodoroForestTree">
+                                <views:PomodoroTreeView WidthRequest="100" HeightRequest="96" Progress="{Binding Progress}"
+                                                        InputTransparent="True" BackgroundColor="Transparent"
+                                                        SemanticProperties.Description="{Binding Progress, StringFormat='Baumwachstum: {0:P0}'}" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Border>
+
             <Border Padding="24" Stroke="{DynamicResource Success}" StrokeThickness="2" BackgroundColor="{DynamicResource SurfaceContainer}" IsVisible="{Binding IsTrackingHere}">
                 <Border.StrokeShape><RoundRectangle CornerRadius="24" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="10" HorizontalOptions="Fill">
@@ -33,9 +50,6 @@
                     <Label Text="{Binding StartedAtText}" Style="{StaticResource MutedLabel}" HorizontalTextAlignment="Center" />
                     <VerticalStackLayout IsVisible="{Binding IsPomodoro}" Spacing="5">
                         <Label Text="{Binding PomodoroPhaseText}" FontAttributes="Bold" HorizontalTextAlignment="Center" />
-                        <views:PomodoroTreeView HeightRequest="150" Progress="{Binding PomodoroProgress}"
-                                                InputTransparent="True" BackgroundColor="Transparent"
-                                                SemanticProperties.Description="{Binding PomodoroProgress, StringFormat='Baumwachstum: {0:P0}'}" />
                         <Label Text="{Binding PomodoroRemainingText}" HorizontalTextAlignment="Center" />
                         <Button Text="{Binding PomodoroButtonText}" Command="{Binding AdvancePomodoroCommand}" />
                     </VerticalStackLayout>
