@@ -13,6 +13,7 @@ public sealed class ProjectDetailViewModel : BaseViewModel
     private readonly INavigationService _navigation;
     private readonly IUserDialogService _dialogs;
     private readonly CsvBackupService _backup;
+    private readonly PomodoroSettingsService _pomodoroSettings;
     private Project? _project;
     private ActiveTimerState? _activeTimer;
     private CancellationTokenSource? _timerCancellation;
@@ -44,13 +45,15 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         TimeTrackingService tracking,
         INavigationService navigation,
         IUserDialogService dialogs,
-        CsvBackupService backup)
+        CsvBackupService backup,
+        PomodoroSettingsService pomodoroSettings)
     {
         _database = database;
         _tracking = tracking;
         _navigation = navigation;
         _dialogs = dialogs;
         _backup = backup;
+        _pomodoroSettings = pomodoroSettings;
         StartTimerCommand = new AsyncCommand(StartTimerAsync, () => CanStartTimer);
         StartPomodoroCommand = new AsyncCommand(StartPomodoroAsync, () => CanStartTimer);
         AdvancePomodoroCommand = new AsyncCommand(AdvancePomodoroAsync, () => IsPomodoro);
@@ -602,17 +605,20 @@ public sealed class ProjectDetailViewModel : BaseViewModel
             var sessions = await _database.GetPomodoroSessionsAsync();
             var completed = sessions.Count(session =>
                 new DateTime(session.CompletedAtUtcTicks, DateTimeKind.Utc).ToLocalTime().Date == today);
+            var firstSpecies = _pomodoroSettings.ChristmasMode
+                ? (int)PomodoroTreeSpecies.ChristmasLight
+                : (int)PomodoroTreeSpecies.Deciduous;
             ForestTrees.Clear();
             for (var index = 0; index < completed; index++)
             {
-                ForestTrees.Add(new PomodoroForestTree(1));
+                ForestTrees.Add(new PomodoroForestTree(1, (PomodoroTreeSpecies)(firstSpecies + index % 3)));
             }
 
             _growingTree = null;
             if (_activeTimer is { PomodoroPhase: 1, IsPaused: false } timer &&
                 timer.PomodoroDeadlineUtcTicks > DateTime.UtcNow.Ticks)
             {
-                _growingTree = new PomodoroForestTree(PomodoroProgress);
+                _growingTree = new PomodoroForestTree(PomodoroProgress, (PomodoroTreeSpecies)(firstSpecies + completed % 3));
                 ForestTrees.Add(_growingTree);
             }
             ForestSummary = $"Heute abgeschlossen: {completed}";
@@ -640,7 +646,13 @@ public sealed class PomodoroForestTree : BaseViewModel
 {
     private double _progress;
 
-    public PomodoroForestTree(double progress) => _progress = progress;
+    public PomodoroForestTree(double progress, PomodoroTreeSpecies species)
+    {
+        _progress = progress;
+        Species = species;
+    }
+
+    public PomodoroTreeSpecies Species { get; }
 
     public double Progress
     {

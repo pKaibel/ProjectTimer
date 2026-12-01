@@ -19,4 +19,10 @@ public sealed class PomodoroSettingsService
         get => Preferences.Default.Get("PomodoroCountBreaks", false);
         set => Preferences.Default.Set("PomodoroCountBreaks", value);
     }
+
+    public bool ChristmasMode
+    {
+        get => Preferences.Default.Get("PomodoroChristmasMode", false);
+        set => Preferences.Default.Set("PomodoroChristmasMode", value);
+    }
 }

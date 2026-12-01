@@ -33,9 +33,9 @@
                     <FlexLayout Direction="Row" Wrap="Wrap" BindableLayout.ItemsSource="{Binding ForestTrees}">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:PomodoroForestTree">
-                                <views:PomodoroTreeView WidthRequest="100" HeightRequest="96" Progress="{Binding Progress}"
+                                <views:PomodoroTreeView WidthRequest="100" HeightRequest="96" Progress="{Binding Progress}" Species="{Binding Species}"
                                                         InputTransparent="True" BackgroundColor="Transparent"
-                                                        SemanticProperties.Description="{Binding Progress, StringFormat='Baumwachstum: {0:P0}'}" />
+                                                        SemanticProperties.Description="{Binding Progress, StringFormat='Fortschritt: {0:P0}'}" />
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </FlexLayout>

@@ -23,6 +23,7 @@ public sealed class SettingsViewModel : BaseViewModel
     private int _focusMinutes;
     private int _breakMinutes;
     private bool _countBreaks;
+    private bool _christmasMode;
 
     public SettingsViewModel(ThemeService themeService, TraySettingsService traySettings, OverviewSettingsService overviewSettings, PomodoroSettingsService pomodoroSettings, PomodoroNotificationService pomodoroNotifications, CsvBackupService backup, TestDataService testData, DatabaseService database, IUserDialogService dialogs)
     {
@@ -43,6 +44,7 @@ public sealed class SettingsViewModel : BaseViewModel
         FocusMinutes = pomodoroSettings.FocusMinutes;
         BreakMinutes = pomodoroSettings.BreakMinutes;
         CountBreaks = pomodoroSettings.CountBreaks;
+        ChristmasMode = pomodoroSettings.ChristmasMode;
         Schemes = new ObservableCollection<ThemeSchemeItem>(Enum.GetValues<ColorScheme>()
             .Select(scheme => new ThemeSchemeItem(themeService.CreateOption(scheme), scheme == themeService.SelectedScheme)));
         SelectSchemeCommand = new AsyncCommand<ThemeSchemeItem>(SelectSchemeAsync);
@@ -176,6 +178,18 @@ public sealed class SettingsViewModel : BaseViewModel
             if (SetProperty(ref _countBreaks, value))
             {
                 _pomodoroSettings.CountBreaks = value;
+            }
+        }
+    }
+
+    public bool ChristmasMode
+    {
+        get => _christmasMode;
+        set
+        {
+            if (SetProperty(ref _christmasMode, value))
+            {
+                _pomodoroSettings.ChristmasMode = value;
             }
         }
     }

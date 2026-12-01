@@ -92,6 +92,13 @@
                     <Label Text="Pause auf Projektzeit anrechnen" VerticalOptions="Center" />
                     <Switch Grid.Column="1" IsToggled="{Binding CountBreaks}" />
                 </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Weihnachtsmodus" />
+                        <Label Text="Zeigt geschmückte Weihnachtsbäume im Pomodoro-Wald." Style="{StaticResource MutedLabel}" />
+                    </VerticalStackLayout>
+                    <Switch Grid.Column="1" IsToggled="{Binding ChristmasMode}" VerticalOptions="Center" />
+                </Grid>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="12">
