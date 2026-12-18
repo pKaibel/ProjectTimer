@@ -10,4 +10,6 @@ public sealed class PomodoroSession
     public int ProjectId { get; set; }
     public int TimerId { get; set; }
     public long CompletedAtUtcTicks { get; set; }
+    public bool CycleEligible { get; set; }
+    public string? ForestGroup { get; set; }
 }

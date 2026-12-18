@@ -25,6 +25,10 @@ public sealed class ActiveTimerState
 
     public int PomodoroBreakMinutes { get; set; }
 
+    public bool PomodoroIsLongBreak { get; set; }
+
+    public int PomodoroCurrentBreakMinutes { get; set; }
+
     public bool PomodoroCountBreaks { get; set; }
 
     [MaxLength(2000)]

@@ -147,16 +147,20 @@ public sealed class TimeTrackingService
                 throw new InvalidOperationException("Es läuft kein Pomodoro-Timer.");
             }
             var now = DateTime.UtcNow;
+            var sessions = await _database.GetPomodoroSessionsAsync(now);
             var entry = state.PomodoroPhase == 1 && !state.PomodoroCountBreaks
                 ? CreateTrackedEntryIfLongEnough(state, now)
                 : null;
             var nextIsBreak = state.PomodoroPhase == 1;
-            var nextDeadline = now.AddMinutes(nextIsBreak ? state.PomodoroBreakMinutes : state.PomodoroFocusMinutes);
+            var longBreak = nextIsBreak && sessions.Count(session => session.CycleEligible && session.ForestGroup is null)
+                >= _pomodoroSettings.FocusPhasesBeforeLongBreak;
+            var longBreakMinutes = _pomodoroSettings.LongBreakMinutes;
+            var nextDeadline = now.AddMinutes(nextIsBreak ? (longBreak ? longBreakMinutes : state.PomodoroBreakMinutes) : state.PomodoroFocusMinutes);
             await _pomodoroNotifications.ScheduleAsync(new ActiveTimerStateInfo(new DateTimeOffset(nextDeadline), nextIsBreak));
             ActiveTimerState updated;
             try
             {
-                updated = await _database.AdvancePomodoroAsync(state, now, entry);
+                updated = await _database.AdvancePomodoroAsync(state, now, entry, longBreak, longBreakMinutes);
             }
             catch
             {
@@ -313,6 +317,16 @@ public sealed class TimeTrackingService
         await _gate.WaitAsync();
         try
         {
+            var source = await _database.GetTimerForProjectAsync(fromProjectId);
+            if (source is { PomodoroPhase: 1 or 2 })
+            {
+                var now = DateTime.UtcNow;
+                var completedEntry = source.IsPaused ? null : CreateTrackedEntryIfLongEnough(source, now);
+                var switched = await _database.SwitchPomodoroAsync(source, toProjectId, now, completedEntry);
+                await NotifyStatusChangedAsync();
+                return switched;
+            }
+
             var running = await _database.GetActiveTimerAsync()
                 ?? throw new InvalidOperationException("Es läuft keine Zeiterfassung.");
             if (running.ProjectId != fromProjectId)

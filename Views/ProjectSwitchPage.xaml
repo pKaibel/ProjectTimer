@@ -10,7 +10,7 @@
     <Grid Padding="{OnIdiom Phone='20,16', Tablet='36,24', Desktop='48,28'}" RowDefinitions="Auto,*" RowSpacing="18" MaximumWidthRequest="800" HorizontalOptions="Fill">
         <VerticalStackLayout Spacing="5">
             <Label Text="Projekt wechseln" Style="{StaticResource PageTitle}" />
-            <Label Text="{Binding SourceProjectName, StringFormat='„{0}“ wird pausiert.'}" Style="{StaticResource MutedLabel}" />
+            <Label Text="{Binding SwitchDescription}" Style="{StaticResource MutedLabel}" />
             <Label Text="{Binding ErrorMessage}" Style="{StaticResource ErrorLabel}" IsVisible="{Binding HasError}" />
         </VerticalStackLayout>
         <CollectionView Grid.Row="1" ItemsSource="{Binding Projects}" SelectionMode="None">

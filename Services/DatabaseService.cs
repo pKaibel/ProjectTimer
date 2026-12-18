@@ -308,25 +308,25 @@ public sealed class DatabaseService
         return await _database.Table<TimeEntry>().ToListAsync();
     }
 
-    public async Task<List<PomodoroSession>> GetPomodoroSessionsAsync()
+    public async Task<List<PomodoroSession>> GetPomodoroSessionsAsync(DateTime? asOfUtc = null)
     {
         await InitializeAsync();
         await _database.RunInTransactionAsync(connection =>
         {
             foreach (var timer in connection.Table<ActiveTimerState>().Where(timer => timer.PomodoroPhase == 1 && !timer.IsPaused))
             {
-                RecordCompletedPomodoro(connection, timer, DateTime.UtcNow);
+                RecordCompletedPomodoro(connection, timer, asOfUtc ?? DateTime.UtcNow);
             }
         });
         return await _database.Table<PomodoroSession>().ToListAsync();
     }
 
-    public async Task ImportPomodoroSessionAsync(int projectId, DateTime completedAtUtc)
+    public async Task ImportPomodoroSessionAsync(int projectId, DateTime completedAtUtc, bool cycleEligible = false, string? forestGroup = null)
     {
         await InitializeAsync();
         await _database.ExecuteAsync(
-            "INSERT OR IGNORE INTO PomodoroSessions (ProjectId, TimerId, CompletedAtUtcTicks) VALUES (?, 0, ?)",
-            projectId, completedAtUtc.ToUniversalTime().Ticks);
+            "INSERT OR IGNORE INTO PomodoroSessions (ProjectId, TimerId, CompletedAtUtcTicks, CycleEligible, ForestGroup) VALUES (?, 0, ?, ?, ?)",
+            projectId, completedAtUtc.ToUniversalTime().Ticks, cycleEligible, forestGroup);
     }
 
     private static void RecordCompletedPomodoro(SQLiteConnection connection, ActiveTimerState timer, DateTime atUtc)
@@ -335,8 +335,9 @@ public sealed class DatabaseService
             && timer.PomodoroDeadlineUtcTicks <= atUtc.Ticks)
         {
             connection.Execute(
-                "INSERT OR IGNORE INTO PomodoroSessions (ProjectId, TimerId, CompletedAtUtcTicks) VALUES (?, ?, ?)",
-                timer.ProjectId, timer.Id, timer.PomodoroDeadlineUtcTicks);
+                "INSERT OR IGNORE INTO PomodoroSessions (ProjectId, TimerId, CompletedAtUtcTicks, CycleEligible) " +
+                "SELECT ?, ?, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM PomodoroSessions WHERE TimerId = ? AND CompletedAtUtcTicks = ?)",
+                timer.ProjectId, timer.Id, timer.PomodoroDeadlineUtcTicks, timer.Id, timer.PomodoroDeadlineUtcTicks);
         }
     }
 
@@ -464,6 +465,71 @@ public sealed class DatabaseService
         });
     }
 
+    public async Task<ActiveTimerState> SwitchPomodoroAsync(ActiveTimerState expectedState, int targetProjectId, DateTime switchedAtUtc, TimeEntry? completedEntry)
+    {
+        await InitializeAsync();
+        if (completedEntry is not null)
+        {
+            _timeEntryFactory.Validate(completedEntry);
+        }
+
+        ActiveTimerState? switchedTimer = null;
+        await _database.RunInTransactionAsync(connection =>
+        {
+            var current = FindExpectedActiveTimer(connection, expectedState);
+            if (current.PomodoroPhase is < 1 or > 2 || current.PomodoroPhase != expectedState.PomodoroPhase
+                || current.PomodoroDeadlineUtcTicks != expectedState.PomodoroDeadlineUtcTicks)
+            {
+                throw new InvalidOperationException("Die Pomodoro-Sitzung wurde zwischenzeitlich geändert.");
+            }
+            if (targetProjectId == current.ProjectId || connection.Find<Project>(targetProjectId) is null)
+            {
+                throw new InvalidOperationException("Das Zielprojekt ist ungültig.");
+            }
+            if (connection.Table<ActiveTimerState>().Any(timer => !timer.IsPaused && timer.Id != current.Id))
+            {
+                throw new InvalidOperationException("Für ein anderes Projekt läuft bereits eine Zeiterfassung.");
+            }
+
+            var target = connection.Table<ActiveTimerState>().FirstOrDefault(timer => timer.ProjectId == targetProjectId);
+            if (target is not null && (!target.IsPaused || target.PomodoroPhase != 0))
+            {
+                throw new InvalidOperationException("Die Zeiterfassung des Zielprojekts kann nicht fortgesetzt werden.");
+            }
+
+            RecordCompletedPomodoro(connection, current, switchedAtUtc);
+            if (completedEntry is not null)
+            {
+                connection.Insert(completedEntry);
+            }
+
+            if (target is null)
+            {
+                connection.Insert(new ActiveTimerState
+                {
+                    ProjectId = current.ProjectId,
+                    StartedAtUtcTicks = current.StartedAtUtcTicks,
+                    AccumulatedTicks = current.AccumulatedTicks + (current.IsPaused ? 0 : Math.Max(0, (switchedAtUtc - current.StartedAtUtc).Ticks)),
+                    IsPaused = true,
+                    Note = current.Note
+                });
+            }
+            else
+            {
+                connection.Delete(target);
+            }
+
+            // Keep the Pomodoro timer ID so a completed focus phase is recorded only once across project changes.
+            current.ProjectId = targetProjectId;
+            current.StartedAtUtc = switchedAtUtc;
+            current.AccumulatedTicks = target?.AccumulatedTicks ?? 0;
+            current.Note = target?.Note;
+            connection.Update(current);
+            switchedTimer = current;
+        });
+        return switchedTimer ?? throw new InvalidOperationException("Das Projekt konnte nicht gewechselt werden.");
+    }
+
     public async Task<ActiveTimerState> ResumeTimerAsync(int projectId, DateTime resumedAtUtc)
     {
         await InitializeAsync();
@@ -497,7 +563,7 @@ public sealed class DatabaseService
         return resumedTimer ?? throw new InvalidOperationException("Die Zeiterfassung konnte nicht fortgesetzt werden.");
     }
 
-    public async Task<ActiveTimerState> AdvancePomodoroAsync(ActiveTimerState expectedState, DateTime nowUtc, TimeEntry? completedEntry)
+    public async Task<ActiveTimerState> AdvancePomodoroAsync(ActiveTimerState expectedState, DateTime nowUtc, TimeEntry? completedEntry, bool longBreak = false, int longBreakMinutes = 0)
     {
         await InitializeAsync();
         if (completedEntry is not null)
@@ -531,7 +597,13 @@ public sealed class DatabaseService
                     current.IsPaused = true;
                 }
                 current.PomodoroPhase = 2;
-                current.PomodoroDeadlineUtcTicks = nowUtc.AddMinutes(current.PomodoroBreakMinutes).Ticks;
+                current.PomodoroIsLongBreak = longBreak;
+                current.PomodoroCurrentBreakMinutes = longBreak ? longBreakMinutes : current.PomodoroBreakMinutes;
+                if (longBreak)
+                {
+                    connection.Execute("UPDATE PomodoroSessions SET ForestGroup = ? WHERE CycleEligible = 1 AND ForestGroup IS NULL", Guid.NewGuid().ToString("N"));
+                }
+                current.PomodoroDeadlineUtcTicks = nowUtc.AddMinutes(current.PomodoroCurrentBreakMinutes).Ticks;
             }
             else
             {
@@ -545,6 +617,8 @@ public sealed class DatabaseService
                     current.IsPaused = false;
                 }
                 current.PomodoroPhase = 1;
+                current.PomodoroIsLongBreak = false;
+                current.PomodoroCurrentBreakMinutes = 0;
                 current.PomodoroDeadlineUtcTicks = nowUtc.AddMinutes(current.PomodoroFocusMinutes).Ticks;
             }
             connection.Update(current);

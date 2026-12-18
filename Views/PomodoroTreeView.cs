@@ -83,13 +83,15 @@ public sealed class PomodoroTreeView : GraphicsView, IDrawable
         set => SetValue(SpeciesProperty, value);
     }
 
-    public void Draw(ICanvas canvas, RectF dirtyRect)
+    public void Draw(ICanvas canvas, RectF dirtyRect) => DrawTree(canvas, dirtyRect, Progress, Species);
+
+    public static void DrawTree(ICanvas canvas, RectF dirtyRect, double progress, PomodoroTreeSpecies species)
     {
         var scale = Math.Min(dirtyRect.Width / 200, dirtyRect.Height / 160);
         if (scale <= 0)
             return;
 
-        var thirds = (float)Progress * 3;
+        var thirds = (float)progress * 3;
         var trunkGrowth = Math.Clamp(thirds, 0, 1);
         var branchGrowth = Math.Clamp(thirds - 1, 0, 1);
         var leafGrowth = Math.Clamp(thirds - 2, 0, 1);
@@ -98,9 +100,9 @@ public sealed class PomodoroTreeView : GraphicsView, IDrawable
         canvas.Translate(dirtyRect.Center.X - 100 * scale, dirtyRect.Center.Y - 80 * scale);
         canvas.Scale(scale, scale);
 
-        if (Species is PomodoroTreeSpecies.ChristmasLight or PomodoroTreeSpecies.ChristmasDark or PomodoroTreeSpecies.ChristmasSnow)
+        if (species is PomodoroTreeSpecies.ChristmasLight or PomodoroTreeSpecies.ChristmasDark or PomodoroTreeSpecies.ChristmasSnow)
         {
-            DrawChristmasTree(canvas);
+            DrawChristmasTree(canvas, progress, species);
             canvas.RestoreState();
             return;
         }
@@ -121,7 +123,7 @@ public sealed class PomodoroTreeView : GraphicsView, IDrawable
 
         if (branchGrowth > 0)
         {
-            var limbs = Species switch
+            var limbs = species switch
             {
                 PomodoroTreeSpecies.Fir => FirLimbs,
                 PomodoroTreeSpecies.Blossom => BlossomLimbs,
@@ -139,7 +141,7 @@ public sealed class PomodoroTreeView : GraphicsView, IDrawable
 
                 if (leafGrowth > 0)
                 {
-                    if (Species == PomodoroTreeSpecies.Fir)
+                    if (species == PomodoroTreeSpecies.Fir)
                     {
                         canvas.SaveState();
                         canvas.Scale(leafGrowth, leafGrowth);
@@ -147,7 +149,7 @@ public sealed class PomodoroTreeView : GraphicsView, IDrawable
                         canvas.FillPath(FirFoliage);
                         canvas.RestoreState();
                     }
-                    else if (Species == PomodoroTreeSpecies.Blossom)
+                    else if (species == PomodoroTreeSpecies.Blossom)
                     {
                         DrawBlossom(canvas, 25, -5, leafGrowth, BlossomPink);
                         DrawBlossom(canvas, 38, -9, leafGrowth, BlossomLight);
@@ -170,13 +172,13 @@ public sealed class PomodoroTreeView : GraphicsView, IDrawable
         canvas.RestoreState();
     }
 
-    private void DrawChristmasTree(ICanvas canvas)
+    private static void DrawChristmasTree(ICanvas canvas, double progress, PomodoroTreeSpecies species)
     {
         canvas.FillColor = Ground;
         canvas.FillEllipse(66, 146, 68, 4);
         canvas.FillColor = Bark;
         canvas.FillRoundedRectangle(94, 123, 12, 25, 2);
-        canvas.FillColor = Species switch
+        canvas.FillColor = species switch
         {
             PomodoroTreeSpecies.ChristmasLight => ChristmasLight,
             PomodoroTreeSpecies.ChristmasDark => ChristmasDark,
@@ -184,13 +186,13 @@ public sealed class PomodoroTreeView : GraphicsView, IDrawable
         };
         canvas.FillPath(ChristmasCrown);
 
-        if (Species == PomodoroTreeSpecies.ChristmasSnow)
+        if (species == PomodoroTreeSpecies.ChristmasSnow)
         {
             canvas.FillColor = Snow;
             canvas.FillPath(ChristmasSnowCap);
         }
 
-        var decorationProgress = Math.Clamp((float)Progress / .75f, 0, 1);
+        var decorationProgress = Math.Clamp((float)progress / .75f, 0, 1);
         for (var index = 0; index < Ornaments.Length; index++)
         {
             var ornament = Ornaments[index];
@@ -211,7 +213,7 @@ public sealed class PomodoroTreeView : GraphicsView, IDrawable
             canvas.RestoreState();
         }
 
-        var giftProgress = Math.Clamp(((float)Progress - .75f) / .25f, 0, 1);
+        var giftProgress = Math.Clamp(((float)progress - .75f) / .25f, 0, 1);
         DrawGift(canvas, 75, 147, 19, 14, Math.Clamp(giftProgress * 2, 0, 1), Red);
         DrawGift(canvas, 105, 149, 21, 17, Math.Clamp(giftProgress * 2 - 1, 0, 1), Blue);
     }

@@ -22,6 +22,8 @@ public sealed class SettingsViewModel : BaseViewModel
     private int _testDataMonths = 3;
     private int _focusMinutes;
     private int _breakMinutes;
+    private int _focusPhasesBeforeLongBreak;
+    private int _longBreakMinutes;
     private bool _countBreaks;
     private bool _christmasMode;
 
@@ -43,6 +45,8 @@ public sealed class SettingsViewModel : BaseViewModel
         MaximumDailyWorkHours = overviewSettings.MaximumDailyWorkHours;
         FocusMinutes = pomodoroSettings.FocusMinutes;
         BreakMinutes = pomodoroSettings.BreakMinutes;
+        FocusPhasesBeforeLongBreak = pomodoroSettings.FocusPhasesBeforeLongBreak;
+        LongBreakMinutes = pomodoroSettings.LongBreakMinutes;
         CountBreaks = pomodoroSettings.CountBreaks;
         ChristmasMode = pomodoroSettings.ChristmasMode;
         Schemes = new ObservableCollection<ThemeSchemeItem>(Enum.GetValues<ColorScheme>()
@@ -169,6 +173,36 @@ public sealed class SettingsViewModel : BaseViewModel
     }
 
     public string BreakDurationText => $"{BreakMinutes} Minuten";
+
+    public int FocusPhasesBeforeLongBreak
+    {
+        get => _focusPhasesBeforeLongBreak;
+        set
+        {
+            if (SetProperty(ref _focusPhasesBeforeLongBreak, Math.Clamp(value, 1, 12)))
+            {
+                _pomodoroSettings.FocusPhasesBeforeLongBreak = _focusPhasesBeforeLongBreak;
+                OnPropertyChanged(nameof(FocusPhasesBeforeLongBreakText));
+            }
+        }
+    }
+
+    public string FocusPhasesBeforeLongBreakText => $"{FocusPhasesBeforeLongBreak} Phasen";
+
+    public int LongBreakMinutes
+    {
+        get => _longBreakMinutes;
+        set
+        {
+            if (SetProperty(ref _longBreakMinutes, Math.Clamp(value, 1, 180)))
+            {
+                _pomodoroSettings.LongBreakMinutes = _longBreakMinutes;
+                OnPropertyChanged(nameof(LongBreakDurationText));
+            }
+        }
+    }
+
+    public string LongBreakDurationText => $"{LongBreakMinutes} Minuten";
 
     public bool CountBreaks
     {

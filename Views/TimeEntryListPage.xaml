@@ -29,7 +29,10 @@
                 </CollectionView.EmptyView>
                 <CollectionView.GroupHeaderTemplate>
                     <DataTemplate x:DataType="vm:TimeEntryGroup">
-                        <Label Text="{Binding Name}" Style="{StaticResource SectionTitle}" Padding="2,18,2,10" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="2,18,24,10">
+                            <Label Text="{Binding Name}" Style="{StaticResource SectionTitle}" />
+                            <Label Grid.Column="1" Text="{Binding TotalDurationText}" FontAttributes="Bold" TextColor="{DynamicResource Primary}" VerticalTextAlignment="Center" />
+                        </Grid>
                     </DataTemplate>
                 </CollectionView.GroupHeaderTemplate>
                 <CollectionView.ItemTemplate>

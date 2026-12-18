@@ -29,10 +29,14 @@ public sealed class ProjectDetailViewModel : BaseViewModel
     private DateTime _forestDate;
     private long _recordedForestDeadline;
     private string _forestSummary = "Heute abgeschlossen: 0";
+    private bool _isLongBreakDue;
     private string _startedAtText = string.Empty;
     private string _otherTimerText = string.Empty;
     private string? _startNote;
     private string? _activeTimerNote;
+    private bool _isTimerNoteSaved;
+    private string? _timerNoteSaveMessage;
+    private string? _timerNoteSaveError;
     private bool _isTrackingHere;
     private bool _isTrackingAnotherProject;
     private bool _isPaused;
@@ -60,13 +64,20 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         StopTimerCommand = new AsyncCommand(StopTimerAsync, () => IsTrackingHere);
         PauseTimerCommand = new AsyncCommand(PauseTimerAsync, () => IsTrackingHere && !IsPaused);
         ResumeTimerCommand = new AsyncCommand(ResumeTimerAsync, () => IsTrackingHere && IsPaused);
-        SwitchProjectCommand = new AsyncCommand(OpenProjectSwitchAsync, () => IsRunning);
+        SwitchProjectCommand = new AsyncCommand(OpenProjectSwitchAsync, () => CanSwitchProject);
         AddManualCommand = new AsyncCommand(AddManualAsync);
         ShowEntriesCommand = new AsyncCommand(ShowEntriesAsync);
         EditProjectCommand = new AsyncCommand(EditProjectAsync);
         DeleteProjectCommand = new AsyncCommand(DeleteProjectAsync);
         ToggleArchiveCommand = new AsyncCommand(ToggleArchiveAsync);
-        SaveTimerNoteCommand = new AsyncCommand(SaveTimerNoteAsync, () => IsTrackingHere);
+        SaveTimerNoteCommand = new AsyncCommand(SaveTimerNoteAsync, () => IsTrackingHere && !IsBusy);
+        PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(IsBusy))
+            {
+                SaveTimerNoteCommand.RaiseCanExecuteChanged();
+            }
+        };
     }
 
     public string ProjectName
@@ -122,8 +133,58 @@ public sealed class ProjectDetailViewModel : BaseViewModel
     public string? ActiveTimerNote
     {
         get => _activeTimerNote;
-        set => SetProperty(ref _activeTimerNote, value);
+        set
+        {
+            if (SetProperty(ref _activeTimerNote, value))
+            {
+                IsTimerNoteSaved = false;
+                TimerNoteSaveMessage = null;
+                TimerNoteSaveError = null;
+            }
+        }
     }
+
+    public bool IsTimerNoteSaved
+    {
+        get => _isTimerNoteSaved;
+        private set
+        {
+            if (SetProperty(ref _isTimerNoteSaved, value))
+            {
+                OnPropertyChanged(nameof(SaveTimerNoteButtonText));
+            }
+        }
+    }
+
+    public string SaveTimerNoteButtonText => IsTimerNoteSaved ? "✓ Kommentar gespeichert" : "Kommentar speichern";
+
+    public string? TimerNoteSaveMessage
+    {
+        get => _timerNoteSaveMessage;
+        private set
+        {
+            if (SetProperty(ref _timerNoteSaveMessage, value))
+            {
+                OnPropertyChanged(nameof(HasTimerNoteSaveMessage));
+            }
+        }
+    }
+
+    public bool HasTimerNoteSaveMessage => !string.IsNullOrWhiteSpace(TimerNoteSaveMessage);
+
+    public string? TimerNoteSaveError
+    {
+        get => _timerNoteSaveError;
+        private set
+        {
+            if (SetProperty(ref _timerNoteSaveError, value))
+            {
+                OnPropertyChanged(nameof(HasTimerNoteSaveError));
+            }
+        }
+    }
+
+    public bool HasTimerNoteSaveError => !string.IsNullOrWhiteSpace(TimerNoteSaveError);
 
     public bool IsTrackingHere
     {
@@ -134,6 +195,7 @@ public sealed class ProjectDetailViewModel : BaseViewModel
             {
                 OnPropertyChanged(nameof(CanStartTimer));
                 OnPropertyChanged(nameof(IsRunning));
+                OnPropertyChanged(nameof(CanSwitchProject));
                 SwitchProjectCommand.RaiseCanExecuteChanged();
                 StartTimerCommand.RaiseCanExecuteChanged();
                 StartPomodoroCommand.RaiseCanExecuteChanged();
@@ -167,6 +229,7 @@ public sealed class ProjectDetailViewModel : BaseViewModel
             if (SetProperty(ref _isPaused, value))
             {
                 OnPropertyChanged(nameof(IsRunning));
+                OnPropertyChanged(nameof(CanSwitchProject));
                 PauseTimerCommand.RaiseCanExecuteChanged();
                 ResumeTimerCommand.RaiseCanExecuteChanged();
                 SwitchProjectCommand.RaiseCanExecuteChanged();
@@ -183,10 +246,13 @@ public sealed class ProjectDetailViewModel : BaseViewModel
     public bool CanStartTimer => !IsTrackingHere && !IsTrackingAnotherProject;
     public bool IsRunning => IsTrackingHere && !IsPaused;
     public bool IsPomodoro => _activeTimer?.PomodoroPhase is 1 or 2;
+    public bool CanSwitchProject => IsRunning || (IsTrackingHere && IsPomodoro);
     public bool IsRegularRunning => IsRunning && !IsPomodoro;
     public bool IsRegularPaused => IsPaused && !IsPomodoro;
-    public string PomodoroButtonText => _activeTimer?.PomodoroPhase == 2 ? "Fokuszeit beginnen" : "Pause beginnen";
-    public string PomodoroPhaseText => _activeTimer?.PomodoroPhase == 2 ? "Pomodoro-Pause" : "Pomodoro-Fokuszeit";
+    public string PomodoroButtonText => _activeTimer?.PomodoroPhase == 2 ? "Fokuszeit beginnen"
+        : _isLongBreakDue ? $"Lange Pause beginnen ({_pomodoroSettings.LongBreakMinutes} min)" : "Pause beginnen";
+    public string PomodoroPhaseText => _activeTimer?.PomodoroPhase == 2
+        ? (_activeTimer.PomodoroIsLongBreak ? "Lange Pomodoro-Pause" : "Pomodoro-Pause") : "Pomodoro-Fokuszeit";
     public string PomodoroRemainingText
     {
         get => _pomodoroRemainingText;
@@ -199,7 +265,7 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         private set => SetProperty(ref _pomodoroProgress, value);
     }
 
-    public ObservableCollection<PomodoroForestTree> ForestTrees { get; } = [];
+    public ObservableCollection<PomodoroForestGroup> ForestGroups { get; } = [];
     public string ForestSummary
     {
         get => _forestSummary;
@@ -246,6 +312,9 @@ public sealed class ProjectDetailViewModel : BaseViewModel
 
     public void OnDisappearing()
     {
+        IsTimerNoteSaved = false;
+        TimerNoteSaveMessage = null;
+        TimerNoteSaveError = null;
         StopObservingTimerPause();
         _timerCancellation?.Cancel();
         _timerCancellation?.Dispose();
@@ -272,12 +341,17 @@ public sealed class ProjectDetailViewModel : BaseViewModel
 
     private async Task RefreshActiveTimerAsync()
     {
+        IsTimerNoteSaved = false;
+        TimerNoteSaveMessage = null;
+        TimerNoteSaveError = null;
         _activeTimer = await _tracking.GetTimerForProjectAsync(_projectId);
         var runningTimer = await _tracking.GetActiveTimerAsync();
         IsTrackingHere = _activeTimer is not null;
         IsTrackingAnotherProject = runningTimer is not null && runningTimer.ProjectId != _projectId;
         IsPaused = IsTrackingHere && _activeTimer?.IsPaused == true;
         OnPropertyChanged(nameof(IsPomodoro));
+        OnPropertyChanged(nameof(CanSwitchProject));
+        SwitchProjectCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(IsRegularRunning));
         OnPropertyChanged(nameof(IsRegularPaused));
         OnPropertyChanged(nameof(PomodoroButtonText));
@@ -360,8 +434,28 @@ public sealed class ProjectDetailViewModel : BaseViewModel
     {
         await RunBusyAsync(async () =>
         {
-            _activeTimer = await _tracking.UpdateNoteAsync(_projectId, ActiveTimerNote);
-            ActiveTimerNote = _activeTimer.Note;
+            IsTimerNoteSaved = false;
+            TimerNoteSaveMessage = null;
+            TimerNoteSaveError = null;
+            var noteToSave = ActiveTimerNote;
+            try
+            {
+                _activeTimer = await _tracking.UpdateNoteAsync(_projectId, noteToSave);
+                if (ActiveTimerNote == noteToSave)
+                {
+                    ActiveTimerNote = _activeTimer.Note;
+                    IsTimerNoteSaved = true;
+                    TimerNoteSaveMessage = "Kommentar gespeichert.";
+                }
+                else
+                {
+                    TimerNoteSaveMessage = "Kommentar gespeichert. Neuere Änderungen sind noch nicht gespeichert.";
+                }
+            }
+            catch (Exception exception)
+            {
+                TimerNoteSaveError = $"Kommentar konnte nicht gespeichert werden: {exception.Message}";
+            }
         });
     }
 
@@ -583,7 +677,8 @@ public sealed class ProjectDetailViewModel : BaseViewModel
             return;
         }
 
-        var minutes = timer.PomodoroPhase == 1 ? timer.PomodoroFocusMinutes : timer.PomodoroBreakMinutes;
+        var minutes = timer.PomodoroPhase == 1 ? timer.PomodoroFocusMinutes
+            : timer.PomodoroCurrentBreakMinutes > 0 ? timer.PomodoroCurrentBreakMinutes : timer.PomodoroBreakMinutes;
         var remaining = TimeSpan.FromTicks(timer.PomodoroDeadlineUtcTicks - nowUtc.Ticks);
         PomodoroProgress = minutes > 0 ? Math.Clamp(1 - remaining.TotalMinutes / minutes, 0, 1) : 0;
         if (_growingTree is not null)
@@ -603,15 +698,34 @@ public sealed class ProjectDetailViewModel : BaseViewModel
             var today = DateTime.Today;
             var checkedAtUtc = DateTime.UtcNow;
             var sessions = await _database.GetPomodoroSessionsAsync();
-            var completed = sessions.Count(session =>
-                new DateTime(session.CompletedAtUtcTicks, DateTimeKind.Utc).ToLocalTime().Date == today);
+            var todaysSessions = sessions.Where(session =>
+                new DateTime(session.CompletedAtUtcTicks, DateTimeKind.Utc).ToLocalTime().Date == today)
+                .OrderBy(session => session.CompletedAtUtcTicks).ToList();
+            var completed = todaysSessions.Count;
+            _isLongBreakDue = sessions.Count(session => session.CycleEligible && session.ForestGroup is null)
+                >= _pomodoroSettings.FocusPhasesBeforeLongBreak;
+            OnPropertyChanged(nameof(PomodoroButtonText));
             var firstSpecies = _pomodoroSettings.ChristmasMode
                 ? (int)PomodoroTreeSpecies.ChristmasLight
                 : (int)PomodoroTreeSpecies.Deciduous;
-            ForestTrees.Clear();
-            for (var index = 0; index < completed; index++)
+            ForestGroups.Clear();
+            var displayedGroups = new HashSet<string>();
+            for (var index = 0; index < todaysSessions.Count; index++)
             {
-                ForestTrees.Add(new PomodoroForestTree(1, (PomodoroTreeSpecies)(firstSpecies + index % 3)));
+                var tree = new PomodoroForestTree(1, (PomodoroTreeSpecies)(firstSpecies + index % 3));
+                var groupId = todaysSessions[index].ForestGroup;
+                if (string.IsNullOrEmpty(groupId))
+                {
+                    ForestGroups.Add(new PomodoroForestGroup([tree]));
+                }
+                else if (displayedGroups.Add(groupId))
+                {
+                    var trees = todaysSessions.Select((session, treeIndex) => (session, treeIndex))
+                        .Where(item => item.session.ForestGroup == groupId)
+                        .Select(item => new PomodoroForestTree(1, (PomodoroTreeSpecies)(firstSpecies + item.treeIndex % 3)))
+                        .ToList();
+                    ForestGroups.Add(new PomodoroForestGroup(trees));
+                }
             }
 
             _growingTree = null;
@@ -619,7 +733,7 @@ public sealed class ProjectDetailViewModel : BaseViewModel
                 timer.PomodoroDeadlineUtcTicks > DateTime.UtcNow.Ticks)
             {
                 _growingTree = new PomodoroForestTree(PomodoroProgress, (PomodoroTreeSpecies)(firstSpecies + completed % 3));
-                ForestTrees.Add(_growingTree);
+                ForestGroups.Add(new PomodoroForestGroup([_growingTree]));
             }
             ForestSummary = $"Heute abgeschlossen: {completed}";
             _forestDate = today;
@@ -659,4 +773,13 @@ public sealed class PomodoroForestTree : BaseViewModel
         get => _progress;
         set => SetProperty(ref _progress, value);
     }
+}
+
+public sealed class PomodoroForestGroup
+{
+    public PomodoroForestGroup(List<PomodoroForestTree> trees) => Trees = trees;
+    public List<PomodoroForestTree> Trees { get; }
+    public double Width => 100 + (Math.Min(Trees.Count, 4) - 1) * 30;
+    public double Height => 96 + ((Trees.Count - 1) / 4) * 38;
+    public string Description => Trees.Count == 1 ? "Ein Pomodoro-Baum" : $"Baumgruppe mit {Trees.Count} Pomodoro-Bäumen";
 }

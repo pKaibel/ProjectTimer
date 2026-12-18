@@ -30,12 +30,12 @@
                 <VerticalStackLayout Spacing="6">
                     <Label Text="Dein Wald heute" FontSize="19" FontAttributes="Bold" />
                     <Label Text="{Binding ForestSummary}" Style="{StaticResource MutedLabel}" />
-                    <FlexLayout Direction="Row" Wrap="Wrap" BindableLayout.ItemsSource="{Binding ForestTrees}">
+                    <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="End" BindableLayout.ItemsSource="{Binding ForestGroups}">
                         <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PomodoroForestTree">
-                                <views:PomodoroTreeView WidthRequest="100" HeightRequest="96" Progress="{Binding Progress}" Species="{Binding Species}"
-                                                        InputTransparent="True" BackgroundColor="Transparent"
-                                                        SemanticProperties.Description="{Binding Progress, StringFormat='Fortschritt: {0:P0}'}" />
+                            <DataTemplate x:DataType="vm:PomodoroForestGroup">
+                                <views:PomodoroForestGroupView WidthRequest="{Binding Width}" HeightRequest="{Binding Height}" Group="{Binding .}"
+                                                               InputTransparent="True" BackgroundColor="Transparent"
+                                                               SemanticProperties.Description="{Binding Description}" />
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </FlexLayout>
@@ -56,10 +56,12 @@
                     <VerticalStackLayout Spacing="5">
                         <Label Text="Kommentar" FontAttributes="Bold" />
                         <Editor Text="{Binding ActiveTimerNote}" Placeholder="Optional, z. B. Kundenbesprechung" MaxLength="2000" AutoSize="TextChanges" MinimumHeightRequest="70" />
-                        <Button Text="Kommentar speichern" Command="{Binding SaveTimerNoteCommand}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                        <Button Text="{Binding SaveTimerNoteButtonText}" Command="{Binding SaveTimerNoteCommand}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
+                        <Label Text="{Binding TimerNoteSaveMessage}" TextColor="{DynamicResource Success}" IsVisible="{Binding HasTimerNoteSaveMessage}" SemanticProperties.LiveSetting="Polite" />
+                        <Label Text="{Binding TimerNoteSaveError}" Style="{StaticResource ErrorLabel}" IsVisible="{Binding HasTimerNoteSaveError}" SemanticProperties.LiveSetting="Polite" />
                     </VerticalStackLayout>
                     <Button Text="Zeiterfassung pausieren" Command="{Binding PauseTimerCommand}" Style="{StaticResource SecondaryButton}" IsVisible="{Binding IsRegularRunning}" />
-                    <Button Text="Projekt wechseln" Command="{Binding SwitchProjectCommand}" Style="{StaticResource SecondaryButton}" IsVisible="{Binding IsRegularRunning}" />
+                    <Button Text="Projekt wechseln" Command="{Binding SwitchProjectCommand}" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanSwitchProject}" />
                     <Button Text="Zeiterfassung fortsetzen" Command="{Binding ResumeTimerCommand}" IsVisible="{Binding IsRegularPaused}" />
                     <Button Text="Zeiterfassung beenden" Command="{Binding StopTimerCommand}" Style="{StaticResource DangerButton}" Margin="0,8,0,0" />
                 </VerticalStackLayout>

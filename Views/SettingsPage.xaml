@@ -89,6 +89,20 @@
                     </VerticalStackLayout>
                 </Grid>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Label Text="Fokusphasen bis zur langen Pause" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1" HorizontalOptions="End">
+                        <Label Text="{Binding FocusPhasesBeforeLongBreakText}" HorizontalTextAlignment="Center" />
+                        <Stepper Minimum="1" Maximum="12" Increment="1" Value="{Binding FocusPhasesBeforeLongBreak}" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Label Text="Dauer der langen Pause" VerticalOptions="Center" />
+                    <VerticalStackLayout Grid.Column="1" HorizontalOptions="End">
+                        <Label Text="{Binding LongBreakDurationText}" HorizontalTextAlignment="Center" />
+                        <Stepper Minimum="1" Maximum="180" Increment="1" Value="{Binding LongBreakMinutes}" />
+                    </VerticalStackLayout>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <Label Text="Pause auf Projektzeit anrechnen" VerticalOptions="Center" />
                     <Switch Grid.Column="1" IsToggled="{Binding CountBreaks}" />
                 </Grid>

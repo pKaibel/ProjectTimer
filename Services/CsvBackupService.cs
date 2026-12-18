@@ -6,7 +6,8 @@ namespace ProjectTimer.Services;
 
 public sealed class CsvBackupService
 {
-    private const string Header = "RecordType;ProjectName;ProjectDescription;StartUtc;EndUtc;Note";
+    private const string LegacyHeader = "RecordType;ProjectName;ProjectDescription;StartUtc;EndUtc;Note";
+    private const string Header = LegacyHeader + ";PomodoroCycleEligible;PomodoroForestGroup";
     private readonly DatabaseService _database;
 
     public CsvBackupService(DatabaseService database)
@@ -31,7 +32,7 @@ public sealed class CsvBackupService
             foreach (var session in sessions.Where(session => session.ProjectId == project.Id))
             {
                 AppendRow(csv, "pomodoro", project.Name, project.Description, null,
-                    new DateTime(session.CompletedAtUtcTicks, DateTimeKind.Utc), null);
+                    new DateTime(session.CompletedAtUtcTicks, DateTimeKind.Utc), null, session.CycleEligible, session.ForestGroup);
             }
         }
 
@@ -60,7 +61,7 @@ public sealed class CsvBackupService
         await using var stream = await file.OpenReadAsync();
         using var reader = new StreamReader(stream, detectEncodingFromByteOrderMarks: true);
         var rows = ParseCsv(await reader.ReadToEndAsync());
-        if (rows.Count == 0 || !rows[0].SequenceEqual(Header.Split(';')))
+        if (rows.Count == 0 || (!rows[0].SequenceEqual(Header.Split(';')) && !rows[0].SequenceEqual(LegacyHeader.Split(';'))))
         {
             throw new InvalidOperationException("Die Datei ist keine gültige ProjectTimer-CSV-Sicherung.");
         }
@@ -72,7 +73,7 @@ public sealed class CsvBackupService
 
         foreach (var row in rows.Skip(1))
         {
-            if (row.Count != 6 || string.IsNullOrWhiteSpace(row[0]))
+            if (row.Count != rows[0].Count || string.IsNullOrWhiteSpace(row[0]))
             {
                 continue;
             }
@@ -93,7 +94,9 @@ public sealed class CsvBackupService
 
             if (string.Equals(row[0], "pomodoro", StringComparison.OrdinalIgnoreCase))
             {
-                await _database.ImportPomodoroSessionAsync(project.Id, ParseUtc(row[4]));
+                var eligible = row.Count > 6 && bool.TryParse(row[6], out var parsedEligible) && parsedEligible;
+                var forestGroup = row.Count > 7 && Guid.TryParseExact(row[7], "N", out var groupId) ? groupId.ToString("N") : null;
+                await _database.ImportPomodoroSessionAsync(project.Id, ParseUtc(row[4]), eligible, forestGroup);
                 continue;
             }
             if (!string.Equals(row[0], "entry", StringComparison.OrdinalIgnoreCase))
@@ -135,7 +138,7 @@ public sealed class CsvBackupService
         return result;
     }
 
-    private static void AppendRow(StringBuilder csv, string type, string projectName, string? description, DateTime? start, DateTime? end, string? note)
+    private static void AppendRow(StringBuilder csv, string type, string projectName, string? description, DateTime? start, DateTime? end, string? note, bool? cycleEligible = null, string? forestGroup = null)
     {
         var fields = new[]
         {
@@ -144,7 +147,9 @@ public sealed class CsvBackupService
             description ?? string.Empty,
             start?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
             end?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-            note ?? string.Empty
+            note ?? string.Empty,
+            cycleEligible?.ToString() ?? string.Empty,
+            forestGroup ?? string.Empty
         };
         csv.AppendLine(string.Join(";", fields.Select(Escape)));
     }

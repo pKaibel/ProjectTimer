@@ -12,6 +12,8 @@ public sealed class ProjectSwitchViewModel : BaseViewModel
     private readonly INavigationService _navigation;
     private int _sourceProjectId;
     private string _sourceProjectName = string.Empty;
+    private bool _isPomodoro;
+    private bool _isUncountedBreak;
 
     public ProjectSwitchViewModel(DatabaseService database, TimeTrackingService tracking, INavigationService navigation)
     {
@@ -30,6 +32,10 @@ public sealed class ProjectSwitchViewModel : BaseViewModel
         private set => SetProperty(ref _sourceProjectName, value);
     }
 
+    public string SwitchDescription => _isPomodoro
+        ? $"Die Pomodoro-Sitzung wird bei einem Wechsel von „{SourceProjectName}“ fortgesetzt."
+        : $"„{SourceProjectName}“ wird pausiert.";
+
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         _sourceProjectId = QueryValue.GetInt(query, "sourceProjectId");
@@ -44,11 +50,15 @@ public sealed class ProjectSwitchViewModel : BaseViewModel
         SourceProjectName = source.Name;
 
         var timerStates = await _tracking.GetTimerStatesAsync();
+        var sourceTimer = timerStates.FirstOrDefault(timer => timer.ProjectId == _sourceProjectId);
+        _isPomodoro = sourceTimer?.PomodoroPhase is 1 or 2;
+        _isUncountedBreak = sourceTimer is { PomodoroPhase: 2, IsPaused: true };
+        OnPropertyChanged(nameof(SwitchDescription));
         var projects = await _database.GetProjectsAsync(false);
         Projects.Clear();
         foreach (var project in projects.Where(project => project.Id != _sourceProjectId))
         {
-            Projects.Add(new ProjectSwitchItem(project, timerStates.FirstOrDefault(timer => timer.ProjectId == project.Id)));
+            Projects.Add(new ProjectSwitchItem(project, timerStates.FirstOrDefault(timer => timer.ProjectId == project.Id), _isUncountedBreak));
         }
     }
 
@@ -68,12 +78,13 @@ public sealed class ProjectSwitchViewModel : BaseViewModel
 
 public sealed class ProjectSwitchItem
 {
-    public ProjectSwitchItem(Project project, ActiveTimerState? timerState)
+    public ProjectSwitchItem(Project project, ActiveTimerState? timerState, bool isUncountedBreak)
     {
         Id = project.Id;
         Name = project.Name;
         Description = project.Description;
         IsPaused = timerState?.IsPaused == true;
+        IsUncountedBreak = isUncountedBreak;
     }
 
     public int Id { get; }
@@ -81,6 +92,8 @@ public sealed class ProjectSwitchItem
     public string? Description { get; }
     public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
     public bool IsPaused { get; }
-    public string ActionText => IsPaused ? "Fortsetzen" : "Wechseln";
-    public string StateText => IsPaused ? "Pausierte Zeiterfassung fortsetzen" : "Neue Zeiterfassung starten";
+    private bool IsUncountedBreak { get; }
+    public string ActionText => IsPaused && !IsUncountedBreak ? "Fortsetzen" : "Wechseln";
+    public string StateText => IsUncountedBreak ? "Pomodoro-Pause fortsetzen"
+        : IsPaused ? "Pausierte Zeiterfassung fortsetzen" : "Neue Zeiterfassung starten";
 }
