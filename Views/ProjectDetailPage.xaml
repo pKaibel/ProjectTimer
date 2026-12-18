@@ -57,8 +57,8 @@
                         <Label Text="Kommentar" FontAttributes="Bold" />
                         <Editor Text="{Binding ActiveTimerNote}" Placeholder="Optional, z. B. Kundenbesprechung" MaxLength="2000" AutoSize="TextChanges" MinimumHeightRequest="70" />
                         <Button Text="{Binding SaveTimerNoteButtonText}" Command="{Binding SaveTimerNoteCommand}" Style="{StaticResource SecondaryButton}" HorizontalOptions="Start" />
-                        <Label Text="{Binding TimerNoteSaveMessage}" TextColor="{DynamicResource Success}" IsVisible="{Binding HasTimerNoteSaveMessage}" SemanticProperties.LiveSetting="Polite" />
-                        <Label Text="{Binding TimerNoteSaveError}" Style="{StaticResource ErrorLabel}" IsVisible="{Binding HasTimerNoteSaveError}" SemanticProperties.LiveSetting="Polite" />
+                        <Label Text="{Binding TimerNoteSaveMessage}" TextColor="{DynamicResource Success}" IsVisible="{Binding HasTimerNoteSaveMessage}" />
+                        <Label Text="{Binding TimerNoteSaveError}" Style="{StaticResource ErrorLabel}" IsVisible="{Binding HasTimerNoteSaveError}" />
                     </VerticalStackLayout>
                     <Button Text="Zeiterfassung pausieren" Command="{Binding PauseTimerCommand}" Style="{StaticResource SecondaryButton}" IsVisible="{Binding IsRegularRunning}" />
                     <Button Text="Projekt wechseln" Command="{Binding SwitchProjectCommand}" Style="{StaticResource SecondaryButton}" IsVisible="{Binding CanSwitchProject}" />
