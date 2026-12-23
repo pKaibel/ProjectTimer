@@ -152,7 +152,7 @@ public sealed class TimeTrackingService
                 ? CreateTrackedEntryIfLongEnough(state, now)
                 : null;
             var nextIsBreak = state.PomodoroPhase == 1;
-            var longBreak = nextIsBreak && sessions.Count(session => session.CycleEligible && session.ForestGroup is null)
+            var longBreak = nextIsBreak && sessions.Count(session => session.IsPendingOn(now))
                 >= _pomodoroSettings.FocusPhasesBeforeLongBreak;
             var longBreakMinutes = _pomodoroSettings.LongBreakMinutes;
             var nextDeadline = now.AddMinutes(nextIsBreak ? (longBreak ? longBreakMinutes : state.PomodoroBreakMinutes) : state.PomodoroFocusMinutes);

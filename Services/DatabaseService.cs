@@ -601,7 +601,15 @@ public sealed class DatabaseService
                 current.PomodoroCurrentBreakMinutes = longBreak ? longBreakMinutes : current.PomodoroBreakMinutes;
                 if (longBreak)
                 {
-                    connection.Execute("UPDATE PomodoroSessions SET ForestGroup = ? WHERE CycleEligible = 1 AND ForestGroup IS NULL", Guid.NewGuid().ToString("N"));
+                    var group = Guid.NewGuid().ToString("N");
+                    var pending = connection.Table<PomodoroSession>()
+                        .Where(session => session.CycleEligible && session.ForestGroup == null)
+                        .ToList()
+                        .Where(session => session.IsPendingOn(nowUtc));
+                    foreach (var session in pending)
+                    {
+                        connection.Execute("UPDATE PomodoroSessions SET ForestGroup = ? WHERE Id = ?", group, session.Id);
+                    }
                 }
                 current.PomodoroDeadlineUtcTicks = nowUtc.AddMinutes(current.PomodoroCurrentBreakMinutes).Ticks;
             }

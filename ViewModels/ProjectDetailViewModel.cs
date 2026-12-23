@@ -695,14 +695,14 @@ public sealed class ProjectDetailViewModel : BaseViewModel
         await _forestRefreshLock.WaitAsync();
         try
         {
-            var today = DateTime.Today;
             var checkedAtUtc = DateTime.UtcNow;
-            var sessions = await _database.GetPomodoroSessionsAsync();
+            var today = checkedAtUtc.ToLocalTime().Date;
+            var sessions = await _database.GetPomodoroSessionsAsync(checkedAtUtc);
             var todaysSessions = sessions.Where(session =>
                 new DateTime(session.CompletedAtUtcTicks, DateTimeKind.Utc).ToLocalTime().Date == today)
                 .OrderBy(session => session.CompletedAtUtcTicks).ToList();
             var completed = todaysSessions.Count;
-            _isLongBreakDue = sessions.Count(session => session.CycleEligible && session.ForestGroup is null)
+            _isLongBreakDue = sessions.Count(session => session.IsPendingOn(checkedAtUtc))
                 >= _pomodoroSettings.FocusPhasesBeforeLongBreak;
             OnPropertyChanged(nameof(PomodoroButtonText));
             var firstSpecies = _pomodoroSettings.ChristmasMode

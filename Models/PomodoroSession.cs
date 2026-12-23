@@ -12,4 +12,11 @@ public sealed class PomodoroSession
     public long CompletedAtUtcTicks { get; set; }
     public bool CycleEligible { get; set; }
     public string? ForestGroup { get; set; }
+
+    public bool IsPendingOn(DateTime asOfUtc)
+    {
+        var utc = asOfUtc.ToUniversalTime();
+        return CycleEligible && ForestGroup is null && CompletedAtUtcTicks <= utc.Ticks
+            && new DateTime(CompletedAtUtcTicks, DateTimeKind.Utc).ToLocalTime().Date == utc.ToLocalTime().Date;
+    }
 }
